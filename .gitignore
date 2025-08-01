@@ -1,0 +1,13 @@
+# Ignore all markdown files
+*.md
+
+# Except README.md
+!README.md
+
+# Standard Aptos/Move gitignore patterns
+build/
+.aptos/
+node_modules/
+.env
+.env.local
+*.log
