@@ -7,7 +7,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
     use std::string::{Self, String};
     use std::vector;
     use aptos_framework::coin::{Self, Coin};
-    use aptos_framework::event::{Self, EventHandle};
+    use aptos_framework::event;
     use aptos_framework::account;
     
     // REVIEW: Enhanced Demos Bridge Escrow with emergency functions and operational limits
@@ -58,15 +58,6 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         collected_fees: u64,
         /// Maximum completed bridges to keep in history
         max_history_size: u64,
-        /// Events
-        bridge_initiated_events: EventHandle<BridgeInitiatedEvent>,
-        bridge_confirmed_events: EventHandle<BridgeConfirmedEvent>,
-        bridge_failed_events: EventHandle<BridgeFailedEvent>,
-        bridge_expired_events: EventHandle<BridgeExpiredEvent>,
-        liquidity_added_events: EventHandle<LiquidityAddedEvent>,
-        liquidity_removed_events: EventHandle<LiquidityRemovedEvent>,
-        emergency_events: EventHandle<EmergencyEvent>,
-        fee_collected_events: EventHandle<FeeCollectedEvent>,
     }
 
     /// Bridge operation status
@@ -107,7 +98,8 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         status: u8,
     }
 
-    /// Event structures
+    /// Event structures using modern Aptos event system
+    #[event]
     struct BridgeInitiatedEvent has drop, store {
         bridge_id: vector<u8>,
         user_address: address,
@@ -119,6 +111,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         timestamp: u64,
     }
 
+    #[event]
     struct BridgeConfirmedEvent has drop, store {
         bridge_id: vector<u8>,
         user_address: address,
@@ -126,6 +119,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         timestamp: u64,
     }
 
+    #[event]
     struct BridgeFailedEvent has drop, store {
         bridge_id: vector<u8>,
         user_address: address,
@@ -133,6 +127,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         timestamp: u64,
     }
 
+    #[event]
     struct BridgeExpiredEvent has drop, store {
         bridge_id: vector<u8>,
         user_address: address,
@@ -140,18 +135,21 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         timestamp: u64,
     }
 
+    #[event]
     struct LiquidityAddedEvent has drop, store {
         provider: address,
         amount: u64,
         timestamp: u64,
     }
 
+    #[event]
     struct LiquidityRemovedEvent has drop, store {
         recipient: address,
         amount: u64,
         timestamp: u64,
     }
 
+    #[event]
     struct EmergencyEvent has drop, store {
         action: String,
         executor: address,
@@ -159,6 +157,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         timestamp: u64,
     }
 
+    #[event]
     struct FeeCollectedEvent has drop, store {
         bridge_id: vector<u8>,
         fee_amount: u64,
@@ -213,14 +212,6 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
             fee_rate_bp,
             collected_fees: 0,
             max_history_size,
-            bridge_initiated_events: account::new_event_handle<BridgeInitiatedEvent>(owner),
-            bridge_confirmed_events: account::new_event_handle<BridgeConfirmedEvent>(owner),
-            bridge_failed_events: account::new_event_handle<BridgeFailedEvent>(owner),
-            bridge_expired_events: account::new_event_handle<BridgeExpiredEvent>(owner),
-            liquidity_added_events: account::new_event_handle<LiquidityAddedEvent>(owner),
-            liquidity_removed_events: account::new_event_handle<LiquidityRemovedEvent>(owner),
-            emergency_events: account::new_event_handle<EmergencyEvent>(owner),
-            fee_collected_events: account::new_event_handle<FeeCollectedEvent>(owner),
         };
         
         move_to(owner, escrow);
@@ -236,7 +227,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         
         escrow.is_paused = true;
         
-        event::emit_event(&mut escrow.emergency_events, EmergencyEvent {
+        event::emit(EmergencyEvent {
             action: string::utf8(b"PAUSE"),
             executor: owner_addr,
             amount: option::none<u64>(),
@@ -254,7 +245,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         
         escrow.is_paused = false;
         
-        event::emit_event(&mut escrow.emergency_events, EmergencyEvent {
+        event::emit(EmergencyEvent {
             action: string::utf8(b"UNPAUSE"),
             executor: owner_addr,
             amount: option::none<u64>(),
@@ -274,7 +265,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         let withdrawn_coins = coin::extract(&mut escrow.coin_store, amount);
         coin::deposit(owner_addr, withdrawn_coins);
         
-        event::emit_event(&mut escrow.emergency_events, EmergencyEvent {
+        event::emit(EmergencyEvent {
             action: string::utf8(b"EMERGENCY_WITHDRAW"),
             executor: owner_addr,
             amount: option::some(amount),
@@ -389,7 +380,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         escrow.collected_fees = escrow.collected_fees + fee_amount;
         
         // Emit events
-        event::emit_event(&mut escrow.bridge_initiated_events, BridgeInitiatedEvent {
+        event::emit(BridgeInitiatedEvent {
             bridge_id,
             user_address,
             source_chain: string::utf8(source_chain),
@@ -401,7 +392,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         });
 
         if (fee_amount > 0) {
-            event::emit_event(&mut escrow.fee_collected_events, FeeCollectedEvent {
+            event::emit(FeeCollectedEvent {
                 bridge_id,
                 fee_amount,
                 timestamp: current_time,
@@ -495,7 +486,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         let added_coins = coin::withdraw<CoinType>(account, amount);
         coin::merge(&mut escrow.coin_store, added_coins);
         
-        event::emit_event(&mut escrow.liquidity_added_events, LiquidityAddedEvent {
+        event::emit(LiquidityAddedEvent {
             provider: account_addr,
             amount,
             timestamp: timestamp::now_seconds(),
@@ -518,7 +509,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         let removed_coins = coin::extract(&mut escrow.coin_store, amount);
         coin::deposit(owner_addr, removed_coins);
         
-        event::emit_event(&mut escrow.liquidity_removed_events, LiquidityRemovedEvent {
+        event::emit(LiquidityRemovedEvent {
             recipient: owner_addr,
             amount,
             timestamp: timestamp::now_seconds(),
@@ -543,7 +534,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         bridge_op.status = BRIDGE_STATUS_CONFIRMED;
         escrow.total_locked = escrow.total_locked - bridge_op.locked_amount;
         
-        event::emit_event(&mut escrow.bridge_confirmed_events, BridgeConfirmedEvent {
+        event::emit(BridgeConfirmedEvent {
             bridge_id,
             user_address: bridge_op.user_address,
             locked_amount: bridge_op.locked_amount,
@@ -572,7 +563,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         bridge_op.status = BRIDGE_STATUS_FAILED;
         escrow.total_locked = escrow.total_locked - bridge_op.locked_amount;
         
-        event::emit_event(&mut escrow.bridge_failed_events, BridgeFailedEvent {
+        event::emit(BridgeFailedEvent {
             bridge_id,
             user_address: bridge_op.user_address,
             locked_amount: bridge_op.locked_amount,
@@ -603,7 +594,7 @@ module my_addrx::DemosBridgeEscrowEnhancedFixed {
         bridge_op.status = BRIDGE_STATUS_EXPIRED;
         escrow.total_locked = escrow.total_locked - bridge_op.locked_amount;
         
-        event::emit_event(&mut escrow.bridge_expired_events, BridgeExpiredEvent {
+        event::emit(BridgeExpiredEvent {
             bridge_id,
             user_address: bridge_op.user_address,
             locked_amount: bridge_op.locked_amount,
